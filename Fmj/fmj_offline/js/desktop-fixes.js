@@ -198,6 +198,20 @@
         option.selected = version.id === selected;
         select.appendChild(option);
       });
+      var customVersions = window.FMJ_CUSTOM_LIB_VERSIONS || [];
+      var selectedCustom = localStorage.getItem("fmjCustomVersion") || "";
+      if (customVersions.length) {
+        var customGroup = document.createElement("optgroup");
+        customGroup.label = "内置 LIB";
+        customVersions.forEach(function (version) {
+          var option = document.createElement("option");
+          option.value = "custom:" + version.id;
+          option.textContent = version.name;
+          option.selected = version.id === selectedCustom;
+          customGroup.appendChild(option);
+        });
+        select.appendChild(customGroup);
+      }
       if (window.currentMountedFmjLib) {
         var mountedOption = document.createElement("option");
         mountedOption.value = "mounted";
@@ -208,7 +222,13 @@
       controls.insertBefore(select, controls.firstChild);
       select.addEventListener("change", function () {
         if (select.value === "mounted") return;
-        localStorage.setItem("officialFmjVersion", select.value);
+        if (select.value.indexOf("custom:") === 0) {
+          localStorage.setItem("fmjCustomVersion", select.value.slice(7));
+          localStorage.setItem("officialFmjVersion", "bundled");
+        } else {
+          localStorage.removeItem("fmjCustomVersion");
+          localStorage.setItem("officialFmjVersion", select.value);
+        }
         window.location.reload();
       });
     }
@@ -252,10 +272,59 @@
     controls.addEventListener("click", function (event) {
       var action = event.target && event.target.getAttribute("data-action");
       if (action === "map") toggleMazeAssist();
-      if (action === "load-lib") document.getElementById("fmj-mobile-lib-input").click();
+      if (action === "load-lib") openMobileLibMenu();
       if (action === "built-in") clearMountedLib();
     });
     document.getElementById("fmj-mobile-lib-input").addEventListener("change", loadLocalLib);
+  }
+
+  function openMobileLibMenu() {
+    var input = document.getElementById("fmj-mobile-lib-input");
+    var versions = window.FMJ_CUSTOM_LIB_VERSIONS || [];
+    if (!versions.length) {
+      input.click();
+      return;
+    }
+
+    var existing = document.getElementById("mobile-lib-menu");
+    if (existing) {
+      existing.remove();
+      return;
+    }
+
+    var menu = document.createElement("div");
+    menu.id = "mobile-lib-menu";
+    var localButton = document.createElement("button");
+    localButton.type = "button";
+    localButton.textContent = "选择本地文件";
+    localButton.addEventListener("click", function () {
+      menu.remove();
+      input.click();
+    });
+    menu.appendChild(localButton);
+
+    versions.forEach(function (version) {
+      var versionButton = document.createElement("button");
+      versionButton.type = "button";
+      versionButton.textContent = version.name;
+      versionButton.addEventListener("click", function () {
+        localStorage.setItem("fmjCustomVersion", version.id);
+        localStorage.setItem("officialFmjVersion", "bundled");
+        window.location.reload();
+      });
+      menu.appendChild(versionButton);
+    });
+
+    var bundledButton = document.createElement("button");
+    bundledButton.type = "button";
+    bundledButton.textContent = "当前打包版";
+    bundledButton.addEventListener("click", function () {
+      localStorage.removeItem("fmjCustomVersion");
+      localStorage.setItem("officialFmjVersion", "bundled");
+      window.location.reload();
+    });
+    menu.appendChild(bundledButton);
+    document.body.appendChild(menu);
   }
 
   function loadLocalLib(event) {

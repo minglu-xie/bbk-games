@@ -24,6 +24,16 @@ The games work as static files. No server-side code, database, or build command 
 
 The games keep their touch controls. The web edition adds iPhone safe-area handling and tighter landscape controls so iPhone 14 Pro Max works in both portrait and landscape. On phones, `Map` and `LIB` remain available as a compact shortcut group; `LIB` accepts compatible files up to 1 MB and offers an `原版` button after a local game has been loaded.
 
+## Publish Custom LIB Versions
+
+To make a compatible LIB version available directly from the web game, place it in `Fmj/fmj_offline/custom-libs/`, then run:
+
+```sh
+python3 tools/lib_to_fmj_custom_versions.py
+```
+
+Commit and push both the LIB file and the regenerated `Fmj/fmj_offline/js/libs/custom-fmj-versions.js`. The custom version will appear in the desktop version selector and in the mobile `LIB` menu.
+
 ## Notes
 
 The original game assets and engine are retained from the upstream project. Before publishing publicly, confirm that you have the necessary rights to distribute the included game data and artwork.
