@@ -43,7 +43,7 @@ Module.postRun = function (){
 
     $(window).resize(reloadLCD);
 
-    if (bayeDebugMode) {
+    if (window.bayeDebugMode) {
         $("#info").show();
     } else {
         $("#info").hide();
