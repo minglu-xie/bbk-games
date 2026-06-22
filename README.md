@@ -22,7 +22,7 @@ The games work as static files. No server-side code, database, or build command 
 
 ## Mobile
 
-The games keep their touch controls. The web edition adds iPhone safe-area handling and tighter landscape controls so iPhone 14 Pro Max works in both portrait and landscape.
+The games keep their touch controls. The web edition adds iPhone safe-area handling and tighter landscape controls so iPhone 14 Pro Max works in both portrait and landscape. On phones, `Map` and `LIB` remain available as a compact shortcut group; `LIB` accepts compatible files up to 1 MB and offers an `原版` button after a local game has been loaded.
 
 ## Notes
 

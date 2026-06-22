@@ -1,5 +1,6 @@
 (function () {
   var isMacDesktop = !("ontouchstart" in window) && window.innerWidth >= 700;
+  var isTouchDevice = (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) || ("ontouchstart" in window) || window.innerWidth < 700;
   var keyMap = {
     ArrowUp: 1,
     ArrowDown: 2,
@@ -236,6 +237,27 @@
     }
   }
 
+  function installMobileQuickControls() {
+    if (!isTouchDevice || document.getElementById("mobile-quick-controls")) return;
+
+    var controls = document.createElement("div");
+    controls.id = "mobile-quick-controls";
+    controls.innerHTML =
+      '<button type="button" data-action="map" title="迷宫辅助">Map</button>' +
+      '<button type="button" data-action="load-lib" title="加载本地 LIB">LIB</button>' +
+      (window.currentMountedFmjLib ? '<button type="button" data-action="built-in" title="恢复内置版本">原版</button>' : "") +
+      '<input id="fmj-mobile-lib-input" type="file" accept=".lib,application/octet-stream" hidden>';
+    document.body.appendChild(controls);
+
+    controls.addEventListener("click", function (event) {
+      var action = event.target && event.target.getAttribute("data-action");
+      if (action === "map") toggleMazeAssist();
+      if (action === "load-lib") document.getElementById("fmj-mobile-lib-input").click();
+      if (action === "built-in") clearMountedLib();
+    });
+    document.getElementById("fmj-mobile-lib-input").addEventListener("change", loadLocalLib);
+  }
+
   function loadLocalLib(event) {
     var file = event.target.files && event.target.files[0];
     event.target.value = "";
@@ -317,7 +339,7 @@
   }
 
   function installMazeAssistPanel() {
-    if (!isMacDesktop || document.getElementById("maze-assist")) return;
+    if ((!isMacDesktop && !isTouchDevice) || document.getElementById("maze-assist")) return;
 
     var panel = document.createElement("aside");
     panel.id = "maze-assist";
@@ -492,7 +514,7 @@
     var style = document.createElement("style");
     style.id = "desktop-fixes-style";
     style.textContent = [
-      "@media (hover: hover) and (pointer: fine) {",
+      "@media (hover: hover) and (pointer: fine) and (min-width: 700px) {",
       "  body.landscape #zone,",
       "  body.landscape #direction_pad,",
       "  body.landscape #action_pad,",
@@ -588,6 +610,7 @@
     applyVisualTheme(getInitialVisualTheme());
     installKeyboard();
     installControls();
+    installMobileQuickControls();
     installMazeAssistPanel();
     setTimeout(installScale, 250);
     setTimeout(installScale, 1000);
