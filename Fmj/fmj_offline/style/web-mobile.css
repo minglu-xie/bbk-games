@@ -1,0 +1,117 @@
+html {
+  background: #13233a;
+  overscroll-behavior: none;
+}
+
+@media (pointer: coarse) {
+  body {
+    background: #13233a;
+  }
+
+  .direction-btn,
+  .action-btn,
+  .repeat-btn-container #btn_repeat,
+  .help-btn-container #btn_help {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+}
+
+@media (pointer: coarse) and (orientation: portrait) {
+  #app {
+    top: env(safe-area-inset-top) !important;
+    width: 100vw !important;
+    height: calc(100vw * 0.6) !important;
+  }
+
+  .direction-pad,
+  .action-pad {
+    width: 142px;
+    height: 142px;
+    bottom: calc(env(safe-area-inset-bottom) + 18px);
+  }
+
+  .direction-pad {
+    left: max(12px, env(safe-area-inset-left));
+  }
+
+  .action-pad {
+    right: max(12px, env(safe-area-inset-right));
+  }
+
+  .direction-btn,
+  .action-btn {
+    width: 54px;
+    height: 54px;
+  }
+
+  #dir_up { right: 44px; }
+  #dir_down { right: 44px; }
+  #dir_left { top: 44px; }
+  #dir_right { top: 44px; }
+  #btn_enter { right: 0; }
+  #btn_exit { bottom: 0; }
+  #btn_up { top: 0; }
+  #btn_down { left: 0; }
+
+  .repeat-btn-container {
+    left: 50%;
+    bottom: calc(env(safe-area-inset-bottom) + 112px);
+  }
+
+  .help-btn-container {
+    left: 50%;
+    bottom: calc(env(safe-area-inset-bottom) + 42px);
+  }
+}
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #app.no-scale {
+    width: min(54vw, 465px);
+    height: min(64vh, 280px);
+  }
+
+  .direction-pad,
+  .action-pad {
+    width: 132px;
+    height: 132px;
+    bottom: calc(env(safe-area-inset-bottom) + 8px);
+  }
+
+  .direction-pad {
+    left: calc(env(safe-area-inset-left) + 8px);
+  }
+
+  .action-pad {
+    right: calc(env(safe-area-inset-right) + 8px);
+  }
+
+  .direction-btn,
+  .action-btn {
+    width: 50px;
+    height: 50px;
+  }
+
+  #dir_up { right: 41px; }
+  #dir_down { right: 41px; }
+  #dir_left { top: 41px; }
+  #dir_right { top: 41px; }
+
+  .repeat-btn-container,
+  .help-btn-container {
+    top: calc(env(safe-area-inset-top) + 8px);
+    bottom: auto;
+    width: 44px;
+    height: 44px;
+    transform: none;
+  }
+
+  .help-btn-container { left: calc(env(safe-area-inset-left) + 10px); }
+  .repeat-btn-container { left: auto; right: calc(env(safe-area-inset-right) + 10px); }
+
+  .repeat-btn-container #btn_repeat,
+  .help-btn-container #btn_help {
+    width: 44px;
+    height: 44px;
+  }
+}

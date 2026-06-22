@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BBK 游戏启动器</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #142235;
+      color: #eef4f7;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      background:
+        linear-gradient(135deg, #17283d 0%, #10243a 48%, #1b2b2e 100%);
+    }
+
+    main {
+      width: min(760px, calc(100vw - 32px));
+    }
+
+    h1 {
+      margin: 0 0 18px;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: 0;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .game {
+      display: block;
+      min-height: 154px;
+      padding: 18px;
+      border: 1px solid rgba(224, 238, 244, 0.22);
+      border-radius: 8px;
+      background: rgba(11, 19, 29, 0.58);
+      color: inherit;
+      text-decoration: none;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.28);
+    }
+
+    .game:hover {
+      border-color: rgba(224, 238, 244, 0.44);
+      background: rgba(20, 31, 43, 0.72);
+    }
+
+    .title {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 22px;
+      font-weight: 700;
+    }
+
+    .meta {
+      color: rgba(238, 244, 247, 0.68);
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    @media (max-width: 680px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>BBK 游戏启动器</h1>
+    <div class="grid">
+      <a class="game" href="./Fmj/fmj_offline/index.html">
+        <span class="title">伏魔记</span>
+        <span class="meta">含当前打包版和 5 个官方 `.gam` 版本。支持 WASD、缩放、全屏。</span>
+      </a>
+      <a class="game" id="baye-link" href="./Baye/baye_offline/pc.html">
+        <span class="title">三国霸业</span>
+        <span class="meta">默认启动词典原版，另可进入原版选择页切换 MOD/群魔乱舞等版本。</span>
+      </a>
+    </div>
+  </main>
+  <script>
+    document.getElementById("baye-link").addEventListener("click", function () {
+      localStorage.setItem("baye/libname", "三国霸业-词典原版");
+      localStorage.setItem("baye/libpath", "libs/dat-v2-mod.lib");
+      localStorage.setItem("baye/uiKind", "desktop");
+      localStorage.setItem("baye/resolution", "1");
+    });
+  </script>
+</body>
+</html>
