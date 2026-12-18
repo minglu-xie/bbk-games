@@ -114,6 +114,116 @@
     }
   }
 
+  // Only free movement gets a repeat clock. Menus keep native keyboard repeat.
+  function walkingMap() {
+    var game = window.fmjGame;
+    var scene = game && game.mainScene;
+    if (!scene || !scene.player || !game.screenStack_0 ||
+        game.screenStack_0.getCurScreen() !== scene || scene.scriptProcess.running ||
+        game.combat.IsActive()) return null;
+    return scene.currentMap;
+  }
+
+  var held = new Map();
+  // Keep suppressing OS repeats after stepping into a script, until keyup.
+  var walkingKeys = new Set();
+  var repeatTimer;
+
+  function stopDirections() {
+    clearTimeout(repeatTimer);
+    held.clear();
+  }
+
+  function step(direction, first) {
+    clearTimeout(repeatTimer);
+    if (walkingMap() !== direction.map) {
+      stopDirections();
+      return;
+    }
+    window.onKeyDown(direction.key);
+    if (walkingMap() !== direction.map) {
+      stopDirections();
+      return;
+    }
+    var speed = window.gameSpeedMultiple || 1;
+    var delay = direction.map ? Math.max(80, (first ? 160 : 120) / Math.max(1, speed))
+      : speed <= 1 ? 300 : speed <= 2 ? 150 : 100;
+    repeatTimer = setTimeout(function () { step(direction, false); }, delay);
+  }
+
+  function holdDirection(source, key) {
+    var old = held.get(source);
+    if (old && old.key === key) return;
+    var direction = { key: key, map: walkingMap() };
+    held.delete(source);
+    held.set(source, direction);
+    step(direction, true);
+  }
+
+  function releaseDirection(source) {
+    var order = Array.from(held.keys());
+    if (!held.delete(source) || order[order.length - 1] !== source) return;
+    clearTimeout(repeatTimer);
+    if (held.size) {
+      var previous = held.get(order[order.length - 2]);
+      repeatTimer = setTimeout(function () { step(previous, false); }, 120);
+    }
+  }
+
+  function installDirections() {
+    var pad = document.getElementById("direction_pad");
+    var keys = {dir_up: 1, dir_down: 2, dir_left: 3, dir_right: 4};
+    var pointer = null;
+    var active = null;
+    function pointAt(button) {
+      if (button === active) return;
+      if (active) active.classList.remove("active");
+      active = button;
+      if (button) {
+        button.classList.add("active");
+        holdDirection("pad", keys[button.id]);
+      } else {
+        releaseDirection("pad");
+      }
+    }
+    function buttonAt(target) {
+      return target && target.closest(".direction-btn");
+    }
+    pad.addEventListener("pointerdown", function (event) {
+      if (pointer !== null || event.button !== 0 || !buttonAt(event.target)) return;
+      event.preventDefault();
+      pointer = event.pointerId;
+      pad.setPointerCapture(pointer);
+      pointAt(buttonAt(event.target));
+    });
+    pad.addEventListener("pointermove", function (event) {
+      if (event.pointerId === pointer) pointAt(buttonAt(document.elementFromPoint(event.clientX, event.clientY)));
+    });
+    function end(event) {
+      if (event.pointerId !== pointer) return;
+      pointer = null;
+      pointAt(null);
+    }
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (name) {
+      pad.addEventListener(name, end);
+    });
+    function reset() {
+      pointer = null;
+      pointAt(null);
+      walkingKeys.clear();
+      stopDirections();
+    }
+    window.addEventListener("blur", reset);
+    window.addEventListener("pagehide", reset);
+    window.addEventListener("orientationchange", reset);
+    document.addEventListener("visibilitychange", reset);
+  }
+
+  window.fmjJoystickDirection = function (key) {
+    if (key) holdDirection("stick", key);
+    else releaseDirection("stick");
+  };
+
   function installKeyboard() {
     document.body.tabIndex = 0;
     document.body.focus();
@@ -156,9 +266,23 @@
       var key = keyMap[event.key] || codeMap[event.code];
       if (!key || typeof window.onKeyDown !== "function") return;
 
-      window.onKeyDown(key);
+      var source = event.code || event.key;
+      if (key <= 4 && (walkingMap() || walkingKeys.has(source))) {
+        if (!event.repeat) {
+          walkingKeys.add(source);
+          holdDirection(source, key);
+        }
+      } else {
+        stopDirections();
+        window.onKeyDown(key);
+      }
       event.preventDefault();
       event.stopImmediatePropagation();
+    }, true);
+    document.addEventListener("keyup", function (event) {
+      var source = event.code || event.key;
+      walkingKeys.delete(source);
+      releaseDirection(source);
     }, true);
   }
 
@@ -511,7 +635,7 @@
     var sourceMap = document.getElementById("map-preview");
     if (!panel || !mapImg || !overlay || !meta) return;
 
-    if (sourceMap && sourceMap.src) {
+    if (sourceMap && sourceMap.src && mapImg.src !== sourceMap.src) {
       mapImg.src = sourceMap.src;
     }
 
@@ -530,8 +654,10 @@
     }
 
     var rect = mapImg.getBoundingClientRect();
-    overlay.width = Math.max(1, Math.round(rect.width));
-    overlay.height = Math.max(1, Math.round(rect.height));
+    var width = Math.max(1, Math.round(rect.width));
+    var height = Math.max(1, Math.round(rect.height));
+    if (overlay.width !== width) overlay.width = width;
+    if (overlay.height !== height) overlay.height = height;
     overlay.style.width = rect.width + "px";
     overlay.style.height = rect.height + "px";
 
@@ -678,6 +804,7 @@
     installStyles();
     applyVisualTheme(getInitialVisualTheme());
     installKeyboard();
+    installDirections();
     installControls();
     installMobileQuickControls();
     installMazeAssistPanel();

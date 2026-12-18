@@ -121,6 +121,13 @@ function updateMapContainerDisplay() {
         mapContainer.style.bottom = "10px";
         mapContainer.style.top = "auto";
       }
+      // Repaint the cached positions when the portrait preview becomes visible.
+      if (mapPreview && mapPreview.naturalWidth) {
+        const pos = window.currentPlayerPosition;
+        if (pos) updatePlayerPosition(pos.relativeX, pos.relativeY, pos.mapX, pos.mapY, pos.mapWidth, pos.mapHeight);
+        const boxes = window.currentTreasureBoxes;
+        if (boxes) updateTreasureBoxes(boxes.treasureBoxes, boxes.mapWidth, boxes.mapHeight);
+      }
     }
   }
 }
@@ -334,7 +341,7 @@ function updatePlayerPosition(
   const playerCoords = document.getElementById("player-coords");
   const mapContainer = document.getElementById("map-container");
 
-  if (!mapPreview || !playerDot || !mapContainer) return;
+  if (!mapPreview || !playerDot || !mapContainer || !shouldShowMapContainer()) return;
 
   // 等待图片加载完成
   if (mapPreview.naturalWidth === 0) {
@@ -439,11 +446,9 @@ function addActiveBlinkingStyles() {
 
 // 更新宝箱位置信息
 function updateTreasureBoxes(treasureBoxes, mapWidth, mapHeight) {
-  // 确保动画样式已添加
+  window.currentTreasureBoxes = { treasureBoxes, mapWidth, mapHeight };
+  if (!shouldShowMapContainer()) return;
   addActiveBlinkingStyles();
-  
-  // 保存当前宝箱数据
-  currentTreasureBoxes = { treasureBoxes, mapWidth, mapHeight };
 
   const mapContainer = document.getElementById("map-container");
   const mapPreview = document.getElementById("map-preview");

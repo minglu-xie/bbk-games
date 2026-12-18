@@ -40,7 +40,7 @@
     <link rel="stylesheet" href="style/joystick.css" />
     <link rel="stylesheet" type="text/css" href="style/baye.css" />
     <link rel="stylesheet" href="style/web-mobile.css" />
-    <script src="js/m-native-bridge.js"></script>
+    <script src="js/m-native-bridge.js?v=walk-1"></script>
     <script src="js/iap-devtools.js"></script>
     <script src="js/jquery.min.js"></script>
     <script src="js/encoding-indexes.js"></script>
@@ -77,7 +77,7 @@
     <script src="js/box-mapping-storage.js"></script>
     <script src="js/devtools.js"></script>
     <script src="js/m.js"></script>
-    <script src="js/desktop-fixes.js"></script>
+    <script src="js/desktop-fixes.js?v=walk-1"></script>
     <script>
       // 获取离线包版本号的函数
       function getOfflinePackageVersion() {
@@ -468,6 +468,7 @@
 
       /* 方向按钮样式 */
       .direction-pad {
+        touch-action: none;
         display: none;
         position: fixed;
         width: 120px;
@@ -517,7 +518,7 @@
         filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.7));
       }
 
-      .direction-btn:active {
+      .direction-btn.active {
         transform: scale(1.1);
         background-color: rgba(255, 255, 255, 0.4);
       }
@@ -1330,38 +1331,6 @@
         false
       );
 
-      // 方向按钮事件处理
-      $("#dir_up").on("tapstart", function(e) {
-        $(this).addClass("active");
-        setIntervalKeyDown(1); // 统一发送上键
-      });
-
-      $("#dir_down").on("tapstart", function(e) {
-        $(this).addClass("active");
-        setIntervalKeyDown(2); // 统一发送下键
-      });
-
-      $("#dir_left").on("tapstart", function(e) {
-        $(this).addClass("active");
-        setIntervalKeyDown(3); // 统一发送左键
-      });
-
-      $("#dir_right").on("tapstart", function(e) {
-        $(this).addClass("active");
-        setIntervalKeyDown(4); // 统一发送右键
-      });
-
-      // 方向按钮释放事件
-      $("#dir_up, #dir_down, #dir_left, #dir_right").on("tapend", function(e) {
-        $(this).removeClass("active");
-        clearInterval(interval);
-        e.preventDefault();
-      });
-
-      // 防止方向按钮的触摸事件传播
-      $("#direction_pad").on("touchmove", function(e) {
-        e.preventDefault();
-      });
 
       // 初始化时隐藏方向按钮（默认使用摇杆模式）
       $("#direction_pad").hide();
@@ -1398,29 +1367,8 @@
       window.addEventListener("DOMContentLoaded", init, false);
     })();
 
-    var interval;
     var modal;
-    var joystickHold = false;
     var joystick;
-    function setIntervalKeyDown(key) {
-      onKeyDown(key);
-      clearInterval(interval);
-      //setTimeout(function(){
-
-      // 根据游戏速度计算延时：一倍速300ms，两倍速150ms，三倍速100ms
-      var gameSpeed = window.gameSpeedMultiple || 1.0;
-      var delay;
-      if (gameSpeed <= 1.0) {
-        delay = 300; // 一倍速及以下
-      } else if (gameSpeed <= 2.0) {
-        delay = 150; // 两倍速
-      } else {
-        delay = 100; // 三倍速及以上
-      }
-
-      interval = setInterval("onKeyDown(" + key + ")", delay);
-      //}, 600)
-    }
 
     joystickModeChanged(1);
 
@@ -1456,22 +1404,11 @@
       }
       joystick = nipplejs.create(options);
       joystick
-        .on("dir:up", function (evt, nipple) {
-          setIntervalKeyDown(1); // 统一发送上键
-        })
-        .on("dir:down", function (evt, nipple) {
-          setIntervalKeyDown(2); // 统一发送下键
-        })
-        .on("dir:left", function (evt, nipple) {
-          setIntervalKeyDown(3); // 统一发送左键
-        })
-        .on("dir:right", function (evt, nipple) {
-          setIntervalKeyDown(4); // 统一发送右键
-        })
-        .on("end", function (evt, nipple) {
-          console.log("end");
-          clearInterval(interval);
-        });
+        .on("dir:up", function () { fmjJoystickDirection(1); })
+        .on("dir:down", function () { fmjJoystickDirection(2); })
+        .on("dir:left", function () { fmjJoystickDirection(3); })
+        .on("dir:right", function () { fmjJoystickDirection(4); })
+        .on("end", function () { fmjJoystickDirection(0); });
     }
 
     document.addEventListener('dblclick', function(event) {
