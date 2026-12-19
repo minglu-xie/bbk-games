@@ -73,11 +73,11 @@
     <script src="js/libs/xbmt.lib.js"></script>
     <script src="js/libs/official-fmj-versions.js"></script>
     <script src="js/libs/custom-fmj-versions.js"></script>
-    <script src="js/local-lib-loader.js"></script>
+    <script src="js/local-lib-loader.js?v=lib-2"></script>
     <script src="js/box-mapping-storage.js"></script>
     <script src="js/devtools.js"></script>
     <script src="js/m.js"></script>
-    <script src="js/desktop-fixes.js?v=walk-1"></script>
+    <script src="js/desktop-fixes.js?v=pad-2"></script>
     <script>
       // 获取离线包版本号的函数
       function getOfflinePackageVersion() {
@@ -469,6 +469,9 @@
       /* 方向按钮样式 */
       .direction-pad {
         touch-action: none;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-user-select: none;
         display: none;
         position: fixed;
         width: 120px;
@@ -496,6 +499,17 @@
           width: 160px;
           height: 160px;
         }
+      }
+
+      /* Extend the pad without moving the visible controls. */
+      .direction-pad::before {
+        content: "";
+        position: absolute;
+        inset: -28px -16px;
+      }
+
+      #help_btn_container, #repeat_btn_container {
+        z-index: 10000;
       }
 
       .direction-btn {

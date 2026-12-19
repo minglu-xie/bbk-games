@@ -22,7 +22,7 @@ The games work as static files. No server-side code, database, or build command 
 
 ## Mobile
 
-The games keep their touch controls. The web edition adds iPhone safe-area handling and tighter landscape controls so iPhone 14 Pro Max works in both portrait and landscape. On phones, `Map` and `LIB` remain available as a compact shortcut group; `LIB` accepts compatible files up to 1 MB and offers an `原版` button after a local game has been loaded.
+The games keep their touch controls. The web edition adds iPhone safe-area handling and tighter landscape controls so iPhone 14 Pro Max works in both portrait and landscape. On phones, `Map` and `LIB` remain available as a compact shortcut group; `LIB` accepts compatible files up to 2.5 MB (2,500,000 bytes), subject to available browser storage and offers an `原版` button after a local game has been loaded. In FMJ, taps on the spaces between the direction buttons and just beyond the edges also move the character. Slide to steer; the small center area is neutral.
 
 ## Publish Custom LIB Versions
 

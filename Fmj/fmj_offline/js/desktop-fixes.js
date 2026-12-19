@@ -1,6 +1,7 @@
 (function () {
   var isMacDesktop = !("ontouchstart" in window) && window.innerWidth >= 700;
   var isTouchDevice = (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) || ("ontouchstart" in window) || window.innerWidth < 700;
+  var MAX_GAME_FILE_BYTES = 2500000;
   var keyMap = {
     ArrowUp: 1,
     ArrowDown: 2,
@@ -186,18 +187,30 @@
         releaseDirection("pad");
       }
     }
-    function buttonAt(target) {
-      return target && target.closest(".direction-btn");
+    function buttonAt(event) {
+      var rect = pad.getBoundingClientRect();
+      var dx = event.clientX - rect.left - rect.width / 2;
+      var dy = event.clientY - rect.top - rect.height / 2;
+      var x = Math.abs(dx), y = Math.abs(dy);
+      // Include the transparent rim, but stop when sliding off the pad.
+      if (x > rect.width / 2 + 16 || y > rect.height / 2 + 28 || x * x + y * y < 49) return null;
+      // A thumb resting near a diagonal should not repeatedly switch axes.
+      var horizontal = x > y;
+      if (active && Math.abs(x - y) < 8) horizontal = keys[active.id] >= 3;
+      var id = horizontal ? (dx < 0 ? "dir_left" : "dir_right") : (dy < 0 ? "dir_up" : "dir_down");
+      return document.getElementById(id);
     }
+    // Let mobile hit testing treat the entire pad as a touch target, not a gap next to H/R.
+    pad.addEventListener("click", function (event) { event.preventDefault(); });
     pad.addEventListener("pointerdown", function (event) {
-      if (pointer !== null || event.button !== 0 || !buttonAt(event.target)) return;
+      if (pointer !== null || event.button !== 0) return;
       event.preventDefault();
       pointer = event.pointerId;
       pad.setPointerCapture(pointer);
-      pointAt(buttonAt(event.target));
+      pointAt(buttonAt(event));
     });
     pad.addEventListener("pointermove", function (event) {
-      if (event.pointerId === pointer) pointAt(buttonAt(document.elementFromPoint(event.clientX, event.clientY)));
+      if (event.pointerId === pointer) pointAt(buttonAt(event));
     });
     function end(event) {
       if (event.pointerId !== pointer) return;
@@ -346,6 +359,7 @@
       controls.insertBefore(select, controls.firstChild);
       select.addEventListener("change", function () {
         if (select.value === "mounted") return;
+        clearMountedData();
         if (select.value.indexOf("custom:") === 0) {
           localStorage.setItem("fmjCustomVersion", select.value.slice(7));
           localStorage.setItem("officialFmjVersion", "bundled");
@@ -432,6 +446,7 @@
       versionButton.type = "button";
       versionButton.textContent = version.name;
       versionButton.addEventListener("click", function () {
+        clearMountedData();
         localStorage.setItem("fmjCustomVersion", version.id);
         localStorage.setItem("officialFmjVersion", "bundled");
         window.location.reload();
@@ -443,6 +458,7 @@
     bundledButton.type = "button";
     bundledButton.textContent = "当前打包版";
     bundledButton.addEventListener("click", function () {
+      clearMountedData();
       localStorage.removeItem("fmjCustomVersion");
       localStorage.setItem("officialFmjVersion", "bundled");
       window.location.reload();
@@ -455,8 +471,8 @@
     var file = event.target.files && event.target.files[0];
     event.target.value = "";
     if (!file) return;
-    if (file.size > 1000000) {
-      window.alert("本地挂载暂支持 1 MB 以内的 LIB 文件。请选择更小的版本。");
+    if (file.size > MAX_GAME_FILE_BYTES) {
+      window.alert("请选择不超过 2.5 MB 的 LIB 文件。");
       return;
     }
 
@@ -471,42 +487,56 @@
         return;
       }
 
-      try {
-        localStorage.setItem("fmjMountedLibHex", bytesToHex(bytes));
-        localStorage.setItem("fmjMountedLibName", file.name.replace(/\.lib$/i, ""));
-      } catch (error) {
-        localStorage.removeItem("fmjMountedLibHex");
-        localStorage.removeItem("fmjMountedLibName");
-        window.alert("浏览器没有足够空间保存这个 LIB 文件。");
-        return;
-      }
-      window.location.reload();
+      mountGamePayload(bytes, file.name.replace(/\.lib$/i, ""));
     };
     reader.readAsArrayBuffer(file);
   }
 
-  function bytesToHex(bytes) {
-    var table = [];
-    for (var index = 0; index < 256; index += 1) {
-      table[index] = (index + 256).toString(16).slice(1).toUpperCase();
+  function mountGamePayload(bytes, name) {
+    // Make room for a legacy hex mount. The Base64 write is the commit point.
+    var oldHex = localStorage.getItem("fmjMountedLibHex");
+    var oldName = localStorage.getItem("fmjMountedLibName");
+    try {
+      localStorage.removeItem("fmjMountedLibHex");
+      localStorage.setItem("fmjMountedLibName", name || "本地游戏");
+      localStorage.setItem("fmjMountedLibBase64", bytesToBase64(bytes));
+    } catch (error) {
+      if (oldName === null) localStorage.removeItem("fmjMountedLibName");
+      else localStorage.setItem("fmjMountedLibName", oldName);
+      if (oldHex) localStorage.setItem("fmjMountedLibHex", oldHex);
+      window.alert("浏览器可用空间不足，未切换游戏。请尝试较小的文件，不要清除存档。");
+      return;
     }
+    window.location.reload();
+  }
+
+  function bytesToBase64(bytes) {
     var chunks = [];
     var chunkSize = 8192;
     for (var start = 0; start < bytes.length; start += chunkSize) {
       var end = Math.min(start + chunkSize, bytes.length);
-      var chunk = new Array(end - start);
+      var chunk = "";
       for (var offset = start; offset < end; offset += 1) {
-        chunk[offset - start] = table[bytes[offset]];
+        chunk += String.fromCharCode(bytes[offset]);
       }
-      chunks.push(chunk.join(""));
+      chunks.push(chunk);
     }
-    return chunks.join("");
+    return window.btoa(chunks.join(""));
+  }
+
+  function hasMountedLib() {
+    return !!(localStorage.getItem("fmjMountedLibBase64") || localStorage.getItem("fmjMountedLibHex"));
+  }
+
+  function clearMountedData() {
+    localStorage.removeItem("fmjMountedLibBase64");
+    localStorage.removeItem("fmjMountedLibHex");
+    localStorage.removeItem("fmjMountedLibName");
   }
 
   function clearMountedLib() {
-    if (!localStorage.getItem("fmjMountedLibHex")) return;
-    localStorage.removeItem("fmjMountedLibHex");
-    localStorage.removeItem("fmjMountedLibName");
+    if (!hasMountedLib()) return;
+    clearMountedData();
     window.location.reload();
   }
 
