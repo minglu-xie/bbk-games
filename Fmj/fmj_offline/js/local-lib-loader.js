@@ -1,7 +1,18 @@
 (function () {
   var base64 = localStorage.getItem("fmjMountedLibBase64");
   var hex = localStorage.getItem("fmjMountedLibHex");
-  if (!base64 && !hex) return;
+  if (!base64 && !hex) {
+    if (!window.currentOfficialFmjVersion && !window.currentCustomFmjVersion) {
+      var chosen = (window.choiceLibName || "FMJ").toUpperCase();
+      if (chosen !== "FMJ" && !(window.fmj && window.fmj.rom && window.fmj.rom[chosen + ".LIB"])) {
+        window.choiceLibName = "FMJ";
+        localStorage.removeItem("choiceLibName");
+      } else {
+        window.choiceLibName = chosen;
+      }
+    }
+    return;
+  }
 
   if (base64) {
     try {

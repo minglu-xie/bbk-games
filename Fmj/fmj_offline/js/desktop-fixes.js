@@ -2,6 +2,65 @@
   var isMacDesktop = !("ontouchstart" in window) && window.innerWidth >= 700;
   var isTouchDevice = (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) || ("ontouchstart" in window) || window.innerWidth < 700;
   var MAX_GAME_FILE_BYTES = 2500000;
+  var BUILTIN_ROMS = [
+    { key: "FMJWMB", name: "伏魔记完美版（旭哥出品）" },
+    { key: "LGSCQ", name: "伏魔记之老观寺传奇（旭哥出品）" },
+    { key: "FMJLL", name: "伏魔记乐乐圆梦（木子出品）" },
+    { key: "FMJFYJ", name: "伏魔记之伏羊记" },
+    { key: "FMJYMQZQ", name: "伏魔记之圆梦前奏曲（木子01）" },
+    { key: "FMJSNLWQ", name: "伏魔记之神女轮舞曲（木子02）" },
+    { key: "FMJMVKXQ", name: "伏魔记之魔女狂想曲（木子03）" },
+    { key: "FMJHMAHQ", name: "伏魔记之回梦安魂曲（木子04）" },
+    { key: "JYQXZ", name: "金庸群侠传" },
+    { key: "XKX", name: "侠客行" },
+    { key: "CBZZZSYZF", name: "赤壁之战之谁与争锋" },
+    { key: "YZCQ2", name: "一中传奇2" },
+    { key: "XXJWMB", name: "仙剑奇侠传完美版" },
+    { key: "XJQXZEZHJFJ", name: "仙剑奇侠传二之虎啸飞剑" },
+    { key: "XJQXZSZLHQY", name: "仙剑奇侠传三之轮回情缘" },
+    { key: "XJQXZSHYMYX", name: "仙剑奇侠传四之回梦游仙" },
+    { key: "XBMT", name: "新版魔塔" },
+    { key: "YXTS", name: "英雄坛说" },
+    { key: "WDSJ", name: "我的世界" }
+  ];
+
+  function getAvailableBuiltinRoms() {
+    var romMap = window.fmj && window.fmj.rom;
+    if (!romMap) return [];
+    return BUILTIN_ROMS.filter(function (item) {
+      return typeof romMap[item.key + ".LIB"] === "string" && romMap[item.key + ".LIB"].length > 0;
+    }).map(function (item) {
+      var hex = romMap[item.key + ".LIB"];
+      return {
+        key: item.key,
+        name: item.name,
+        size: Math.floor(hex.length / 2)
+      };
+    });
+  }
+
+  function getActiveBuiltinRomKey() {
+    if (window.currentMountedFmjLib || window.currentOfficialFmjVersion || window.currentCustomFmjVersion) return "";
+    var key = String(window.choiceLibName || localStorage.getItem("choiceLibName") || "FMJ").toUpperCase();
+    if (key === "FMJ") return "";
+    var romMap = window.fmj && window.fmj.rom;
+    return romMap && typeof romMap[key + ".LIB"] === "string" ? key : "";
+  }
+
+  function selectBuiltinRom(key) {
+    clearMountedData();
+    localStorage.setItem("officialFmjVersion", "bundled");
+    localStorage.removeItem("fmjCustomVersion");
+    localStorage.setItem("choiceLibName", key);
+    window.location.reload();
+  }
+
+  function syncBuiltinTitle() {
+    var activeKey = getActiveBuiltinRomKey();
+    if (!activeKey) return;
+    var match = BUILTIN_ROMS.find(function (item) { return item.key === activeKey; });
+    if (match) document.title = "伏魔记 - " + match.name;
+  }
   var keyMap = {
     ArrowUp: 1,
     ArrowDown: 2,
@@ -125,6 +184,113 @@
     return scene.currentMap;
   }
 
+  function toListArray(list) {
+    if (!list) return [];
+    if (Array.isArray(list)) return list;
+    if (typeof list.toArray === "function") return list.toArray();
+    var out = [];
+    if (typeof list.iterator === "function") {
+      var it = list.iterator();
+      while (it && it.hasNext()) out.push(it.next());
+    }
+    return out;
+  }
+
+  function activeCombatContext() {
+    var core = window["fmj.core"] && window["fmj.core"].fmj;
+    var game = window.fmjGame || (core && core.game);
+    var scene = game && game.mainScene;
+    if (!game || !scene || !game.screenStack_0 ||
+        game.screenStack_0.getCurScreen() !== scene ||
+        (scene.scriptProcess && scene.scriptProcess.running) ||
+        !game.combat || typeof game.combat.IsActive !== "function" ||
+        !game.combat.IsActive()) {
+      return null;
+    }
+    var combat = game.combat.sInstance_0;
+    if (!combat) return null;
+    return { game: game, combat: combat, core: core };
+  }
+
+  function isAtCombatMainMenu(combat) {
+    if (!combat || combat.mIsAutoAttack_0) return false;
+    if (!combat.mCombatState_0 || combat.mCombatState_0.name !== "SelectAction") return false;
+    var ui = combat.mCombatUI_0;
+    if (!ui || typeof ui.getCurScreen !== "function") return false;
+    var cur = ui.getCurScreen();
+    var meta = cur && cur.constructor && cur.constructor.$metadata$;
+    if (!meta || meta.simpleName !== "MainMenu") return false;
+    var player = ui.selectedPlayer_0;
+    if (player && (player.isSleeping || player.isConfusing)) return false;
+    return true;
+  }
+
+  function hasThrowableGoods(game, core) {
+    var bag = game && game.bag;
+    if (!bag) return false;
+    var goods = toListArray(bag.goodsList);
+    for (var i = 0; i < goods.length; i += 1) {
+      if (goods[i] && goods[i].type === 8) return true;
+    }
+    var allowTossArm = !!(core && core.scene && core.scene.SaveLoadGame && core.scene.SaveLoadGame.allowTossArm);
+    if (allowTossArm) {
+      var equips = toListArray(bag.equipList);
+      for (var j = 0; j < equips.length; j += 1) {
+        if (equips[j] && equips[j].type === 7) return true;
+      }
+    }
+    return false;
+  }
+
+  function handleCombatShortcut(event) {
+    var isAutoKey = event.key === "q" || event.key === "Q" || event.code === "KeyQ";
+    var isFleeKey = event.key === "t" || event.key === "T" || event.code === "KeyT";
+    var isThrowKey = event.key === "g" || event.key === "G" || event.code === "KeyG";
+    if (!isAutoKey && !isFleeKey && !isThrowKey) return false;
+
+    var ctx = activeCombatContext();
+    if (!ctx) return false;
+
+    if (isAutoKey) {
+      if (ctx.combat.mIsAutoAttack_0) {
+        if (!event.repeat) {
+          stopDirections();
+          ctx.combat.mIsAutoAttack_0 = false;
+        }
+        return true;
+      }
+      if (!isAtCombatMainMenu(ctx.combat)) return false;
+      if (!event.repeat) {
+        stopDirections();
+        ctx.combat.onAutoAttack();
+      }
+      return true;
+    }
+
+    if (!isAtCombatMainMenu(ctx.combat)) return false;
+
+    if (isFleeKey) {
+      if (!event.repeat) {
+        stopDirections();
+        ctx.combat.onFlee();
+      }
+      return true;
+    }
+
+    if (isThrowKey) {
+      if (!event.repeat && typeof window.onKeyDown === "function" && hasThrowableGoods(ctx.game, ctx.core)) {
+        stopDirections();
+        var seq = [2, 7, 2, 7, 2, 7];
+        for (var i = 0; i < seq.length; i += 1) {
+          window.onKeyDown(seq[i]);
+        }
+      }
+      return true;
+    }
+
+    return false;
+  }
+
   var held = new Map();
   // Keep suppressing OS repeats after stepping into a script, until keyup.
   var walkingKeys = new Set();
@@ -135,27 +301,60 @@
     held.clear();
   }
 
+  function isWaitingMapScript() {
+    var game = window.fmjGame;
+    var scene = game && game.mainScene;
+    return !!(scene && scene.player && game.screenStack_0 &&
+      game.screenStack_0.getCurScreen() === scene &&
+      scene.scriptProcess && scene.scriptProcess.running &&
+      (!game.combat || !game.combat.IsActive()));
+  }
+
   function step(direction, first) {
     clearTimeout(repeatTimer);
-    if (walkingMap() !== direction.map) {
+    var map = walkingMap();
+    if (direction.walking) {
+      if (!map) {
+        if (isWaitingMapScript()) {
+          repeatTimer = setTimeout(function () { step(direction, true); }, 25);
+        } else {
+          stopDirections();
+        }
+        return;
+      }
+      window.onKeyDown(direction.key);
+      if (!walkingMap()) {
+        if (isWaitingMapScript()) {
+          repeatTimer = setTimeout(function () { step(direction, true); }, 25);
+        } else {
+          stopDirections();
+        }
+        return;
+      }
+      var speed = window.gameSpeedMultiple || 1;
+      var delay = Math.max(80, (first ? 160 : 120) / Math.max(1, speed));
+      repeatTimer = setTimeout(function () { step(direction, false); }, delay);
+      return;
+    }
+
+    if (map) {
       stopDirections();
       return;
     }
     window.onKeyDown(direction.key);
-    if (walkingMap() !== direction.map) {
+    if (walkingMap()) {
       stopDirections();
       return;
     }
-    var speed = window.gameSpeedMultiple || 1;
-    var delay = direction.map ? Math.max(80, (first ? 160 : 120) / Math.max(1, speed))
-      : speed <= 1 ? 300 : speed <= 2 ? 150 : 100;
-    repeatTimer = setTimeout(function () { step(direction, false); }, delay);
+    var menuSpeed = window.gameSpeedMultiple || 1;
+    var menuDelay = menuSpeed <= 1 ? 300 : menuSpeed <= 2 ? 150 : 100;
+    repeatTimer = setTimeout(function () { step(direction, false); }, menuDelay);
   }
 
   function holdDirection(source, key) {
     var old = held.get(source);
     if (old && old.key === key) return;
-    var direction = { key: key, map: walkingMap() };
+    var direction = { key: key, walking: !!walkingMap() };
     held.delete(source);
     held.set(source, direction);
     step(direction, true);
@@ -248,6 +447,9 @@
     document.addEventListener("keydown", function (event) {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
 
+      var eventTarget = event.target;
+      if (eventTarget && /^(INPUT|TEXTAREA|SELECT)$/.test(eventTarget.tagName)) return;
+
       if (event.key === "+" || event.key === "=" || event.code === "Equal" || event.code === "NumpadAdd") {
         setDesktopScale((window.landscapeScale || 1) + 0.25);
         event.preventDefault();
@@ -271,6 +473,19 @@
 
       if (event.key === "f" || event.key === "F" || event.code === "KeyF") {
         toggleFullscreen();
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+
+      if (event.key === "`" || event.key === "~" || event.code === "Backquote") {
+        if (!event.repeat) toggleCheatPanel();
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+
+      if (handleCombatShortcut(event)) {
         event.preventDefault();
         event.stopImmediatePropagation();
         return;
@@ -328,15 +543,32 @@
       select.id = "fmj-version-select";
       select.title = "选择伏魔记版本";
       var selected = localStorage.getItem("officialFmjVersion") || "bundled";
+      var selectedCustom = localStorage.getItem("fmjCustomVersion") || "";
+      var activeBuiltinKey = getActiveBuiltinRomKey();
+      var officialGroup = document.createElement("optgroup");
+      officialGroup.label = "伏魔记官方版";
       window.FMJ_OFFICIAL_VERSIONS.forEach(function (version) {
         var option = document.createElement("option");
         option.value = version.id;
         option.textContent = version.name;
-        option.selected = version.id === selected;
-        select.appendChild(option);
+        option.selected = !window.currentMountedFmjLib && !selectedCustom && !activeBuiltinKey && version.id === selected;
+        officialGroup.appendChild(option);
       });
+      select.appendChild(officialGroup);
+      var builtinRoms = getAvailableBuiltinRoms();
+      if (builtinRoms.length) {
+        var builtinGroup = document.createElement("optgroup");
+        builtinGroup.label = "已内置版本";
+        builtinRoms.forEach(function (rom) {
+          var option = document.createElement("option");
+          option.value = "builtin:" + rom.key;
+          option.textContent = rom.name;
+          option.selected = !window.currentMountedFmjLib && !selectedCustom && rom.key === activeBuiltinKey;
+          builtinGroup.appendChild(option);
+        });
+        select.appendChild(builtinGroup);
+      }
       var customVersions = window.FMJ_CUSTOM_LIB_VERSIONS || [];
-      var selectedCustom = localStorage.getItem("fmjCustomVersion") || "";
       if (customVersions.length) {
         var customGroup = document.createElement("optgroup");
         customGroup.label = "内置 LIB";
@@ -344,7 +576,7 @@
           var option = document.createElement("option");
           option.value = "custom:" + version.id;
           option.textContent = version.name;
-          option.selected = version.id === selectedCustom;
+          option.selected = !window.currentMountedFmjLib && version.id === selectedCustom;
           customGroup.appendChild(option);
         });
         select.appendChild(customGroup);
@@ -359,7 +591,12 @@
       controls.insertBefore(select, controls.firstChild);
       select.addEventListener("change", function () {
         if (select.value === "mounted") return;
+        if (select.value.indexOf("builtin:") === 0) {
+          selectBuiltinRom(select.value.slice(8));
+          return;
+        }
         clearMountedData();
+        localStorage.removeItem("choiceLibName");
         if (select.value.indexOf("custom:") === 0) {
           localStorage.setItem("fmjCustomVersion", select.value.slice(7));
           localStorage.setItem("officialFmjVersion", "bundled");
@@ -419,7 +656,8 @@
   function openMobileLibMenu() {
     var input = document.getElementById("fmj-mobile-lib-input");
     var versions = window.FMJ_CUSTOM_LIB_VERSIONS || [];
-    if (!versions.length) {
+    var builtins = getAvailableBuiltinRoms();
+    if (!versions.length && !builtins.length) {
       input.click();
       return;
     }
@@ -441,12 +679,25 @@
     });
     menu.appendChild(localButton);
 
+    var bundledButton = document.createElement("button");
+    bundledButton.type = "button";
+    bundledButton.textContent = "当前打包版";
+    bundledButton.addEventListener("click", function () {
+      clearMountedData();
+      localStorage.removeItem("choiceLibName");
+      localStorage.removeItem("fmjCustomVersion");
+      localStorage.setItem("officialFmjVersion", "bundled");
+      window.location.reload();
+    });
+    menu.appendChild(bundledButton);
+
     versions.forEach(function (version) {
       var versionButton = document.createElement("button");
       versionButton.type = "button";
       versionButton.textContent = version.name;
       versionButton.addEventListener("click", function () {
         clearMountedData();
+        localStorage.removeItem("choiceLibName");
         localStorage.setItem("fmjCustomVersion", version.id);
         localStorage.setItem("officialFmjVersion", "bundled");
         window.location.reload();
@@ -454,16 +705,15 @@
       menu.appendChild(versionButton);
     });
 
-    var bundledButton = document.createElement("button");
-    bundledButton.type = "button";
-    bundledButton.textContent = "当前打包版";
-    bundledButton.addEventListener("click", function () {
-      clearMountedData();
-      localStorage.removeItem("fmjCustomVersion");
-      localStorage.setItem("officialFmjVersion", "bundled");
-      window.location.reload();
+    builtins.forEach(function (rom) {
+      var romButton = document.createElement("button");
+      romButton.type = "button";
+      romButton.textContent = rom.name;
+      romButton.addEventListener("click", function () {
+        selectBuiltinRom(rom.key);
+      });
+      menu.appendChild(romButton);
     });
-    menu.appendChild(bundledButton);
     document.body.appendChild(menu);
   }
 
@@ -498,6 +748,7 @@
     var oldName = localStorage.getItem("fmjMountedLibName");
     try {
       localStorage.removeItem("fmjMountedLibHex");
+      localStorage.removeItem("choiceLibName");
       localStorage.setItem("fmjMountedLibName", name || "本地游戏");
       localStorage.setItem("fmjMountedLibBase64", bytesToBase64(bytes));
     } catch (error) {
@@ -535,8 +786,10 @@
   }
 
   function clearMountedLib() {
-    if (!hasMountedLib()) return;
+    var hasBuiltin = !!getActiveBuiltinRomKey();
+    if (!hasMountedLib() && !hasBuiltin) return;
     clearMountedData();
+    localStorage.removeItem("choiceLibName");
     window.location.reload();
   }
 
@@ -644,7 +897,7 @@
   }
 
   function trailKey(width, height) {
-    var version = localStorage.getItem("fmjMountedLibName") || localStorage.getItem("officialFmjVersion") || "bundled";
+    var version = localStorage.getItem("fmjMountedLibName") || getActiveBuiltinRomKey() || localStorage.getItem("officialFmjVersion") || "bundled";
     return version + ":" + (width || 0) + "x" + (height || 0);
   }
 
@@ -733,6 +986,122 @@
     ctx.stroke();
   }
 
+  function getCheatCoreAndGame() {
+    var core = window["fmj.core"] && window["fmj.core"].fmj;
+    var game = window.fmjGame || (core && core.game);
+    return { core: core, game: game };
+  }
+
+  function setCheatStatus(msg) {
+    var status = document.getElementById("fmj-cheat-status");
+    if (status) status.textContent = msg;
+  }
+
+  function cheatLevelUp3() {
+    var ctx = getCheatCoreAndGame();
+    var players = ctx.game && toListArray(ctx.game.playerList);
+    if (!players || !players.length) {
+      setCheatStatus("请先进入游戏或读取存档");
+      return;
+    }
+    var summary = [];
+    var upgraded = 0;
+    for (var i = 0; i < players.length; i += 1) {
+      var p = players[i];
+      if (!p) continue;
+      var curLv = p.level || 1;
+      var chain = p.levelupChain;
+      var maxLv = chain && typeof chain.maxLevel === "number" ? chain.maxLevel : 99;
+      if (maxLv <= 0) {
+        summary.push((p.name || ("角色" + (i + 1))) + " 无等级成长");
+        continue;
+      }
+      var targetLv = Math.min(curLv + 3, maxLv);
+      if (targetLv <= curLv) {
+        summary.push((p.name || ("角色" + (i + 1))) + " 已满级(Lv." + curLv + ")");
+        continue;
+      }
+      if (typeof p.levelUp_za3lpa$ === "function") {
+        p.levelUp_za3lpa$(targetLv);
+      } else {
+        p.level = targetLv;
+        p.hp = p.maxHP;
+        p.mp = p.maxMP;
+      }
+      upgraded += 1;
+      summary.push((p.name || ("角色" + (i + 1))) + " Lv." + curLv + "→" + p.level);
+    }
+    setCheatStatus(upgraded ? "升3级成功：" + summary.join(" / ") : summary.join(" / "));
+  }
+
+  function cheatAddMoney10000() {
+    var ctx = getCheatCoreAndGame();
+    var players = ctx.game && toListArray(ctx.game.playerList);
+    if (!players || !players.length) {
+      setCheatStatus("请先进入游戏或读取存档");
+      return;
+    }
+    var PlayerClass = ctx.core && ctx.core.characters && ctx.core.characters.Player;
+    var holder = (PlayerClass && PlayerClass.Companion && PlayerClass.Companion.sMoney !== undefined)
+      ? PlayerClass.Companion
+      : (PlayerClass && PlayerClass.sMoney !== undefined ? PlayerClass : null);
+    if (!holder) {
+      setCheatStatus("当前引擎暂不支持修改金钱");
+      return;
+    }
+    var nextMoney = Math.min((holder.sMoney || 0) + 10000, 9999999);
+    holder.sMoney = nextMoney;
+    setCheatStatus("金钱 +10000（当前 " + nextMoney + "）");
+  }
+
+  function installCheatPanel() {
+    if (!isMacDesktop || document.getElementById("fmj-cheat-panel")) return;
+    var panel = document.createElement("aside");
+    panel.id = "fmj-cheat-panel";
+    panel.setAttribute("aria-hidden", "true");
+    panel.innerHTML =
+      '<div class="fmj-cheat-head">' +
+      '<strong>金手指</strong>' +
+      '<button type="button" id="fmj-cheat-close" title="关闭 (`)">x</button>' +
+      '</div>' +
+      '<div class="fmj-cheat-actions">' +
+      '<button type="button" data-cheat="level-up-3">全员 +3 级</button>' +
+      '<button type="button" data-cheat="add-money-10000">+10000 钱</button>' +
+      '</div>' +
+      '<div id="fmj-cheat-status">按 ` 键可随时隐藏</div>';
+    document.body.appendChild(panel);
+
+    document.getElementById("fmj-cheat-close").addEventListener("click", function (event) {
+      toggleCheatPanel(false);
+      if (event.target && event.target.blur) event.target.blur();
+      document.body.focus();
+    });
+
+    panel.addEventListener("click", function (event) {
+      var btn = event.target && event.target.closest ? event.target.closest("button[data-cheat]") : null;
+      if (!btn) return;
+      var action = btn.getAttribute("data-cheat");
+      if (action === "level-up-3") cheatLevelUp3();
+      if (action === "add-money-10000") cheatAddMoney10000();
+      if (btn.blur) btn.blur();
+      document.body.focus();
+    });
+  }
+
+  function toggleCheatPanel(forceState) {
+    if (!isMacDesktop) return;
+    var panel = document.getElementById("fmj-cheat-panel");
+    if (!panel) {
+      installCheatPanel();
+      panel = document.getElementById("fmj-cheat-panel");
+    }
+    if (!panel) return;
+    var nextOpen = typeof forceState === "boolean" ? forceState : !panel.classList.contains("is-open");
+    panel.classList.toggle("is-open", nextOpen);
+    panel.setAttribute("aria-hidden", nextOpen ? "false" : "true");
+    document.body.focus();
+  }
+
   function installStyles() {
     if (document.getElementById("desktop-fixes-style")) return;
 
@@ -788,7 +1157,7 @@
       "  }",
       "  #desktop-controls button:hover { background: rgba(255,255,255,0.28); }",
       "  #fmj-version-select, #fmj-visual-select {",
-      "    height: 26px; max-width: 150px; border: 0; border-radius: 4px;",
+      "    height: 26px; max-width: 196px; border: 0; border-radius: 4px;",
       "    color: #eef4ff; background: rgba(255,255,255,0.14);",
       "    font: 13px/1 system-ui, -apple-system, BlinkMacSystemFont, sans-serif;",
       "    padding: 0 6px; outline: none;",
@@ -808,6 +1177,20 @@
       "  .maze-map-wrap { position: relative; overflow: auto; max-height: calc(100vh - 96px); border-radius: 5px; background: rgba(0,0,0,.28); }",
       "  #maze-map { display: block; width: 100%; height: auto; image-rendering: pixelated; }",
       "  #maze-overlay { position: absolute; left: 0; top: 0; pointer-events: none; }",
+      "  #fmj-cheat-panel {",
+      "    position: fixed; left: 14px; bottom: 14px; z-index: 20500; display: none; min-width: 224px;",
+      "    padding: 8px 10px; color: #eef4ff; background: rgba(12,18,24,.86);",
+      "    border: 1px solid rgba(222,236,241,.28); border-radius: 8px;",
+      "    box-shadow: 0 12px 30px rgba(0,0,0,.38); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);",
+      "    font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;",
+      "  }",
+      "  #fmj-cheat-panel.is-open { display: block; }",
+      "  .fmj-cheat-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; margin-bottom: 8px; }",
+      "  #fmj-cheat-close { width: 22px; height: 22px; border: 0; border-radius: 4px; color: #eef4ff; background: rgba(255,255,255,.14); cursor: pointer; }",
+      "  .fmj-cheat-actions { display: flex; gap: 6px; margin-bottom: 6px; }",
+      "  .fmj-cheat-actions button { flex: 1; height: 28px; padding: 0 10px; border: 0; border-radius: 5px; color: #eef4ff; background: rgba(111,167,204,.28); font-size: 13px; cursor: pointer; }",
+      "  .fmj-cheat-actions button:hover { background: rgba(111,167,204,.46); }",
+      "  #fmj-cheat-status { font-size: 12px; color: rgba(238,244,255,.76); line-height: 1.35; max-width: 280px; }",
       "}"
     ].join("\n");
     document.head.appendChild(style);
@@ -831,6 +1214,7 @@
   }
 
   function boot() {
+    syncBuiltinTitle();
     installStyles();
     applyVisualTheme(getInitialVisualTheme());
     installKeyboard();
@@ -838,6 +1222,7 @@
     installControls();
     installMobileQuickControls();
     installMazeAssistPanel();
+    installCheatPanel();
     setTimeout(installScale, 250);
     setTimeout(installScale, 1000);
     window.addEventListener("load", function () {
