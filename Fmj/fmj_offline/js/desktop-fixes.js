@@ -310,13 +310,39 @@
     held.clear();
   }
 
+  function isMapTransitionOp(op) {
+    if (!op) return true;
+    var name = op.constructor && op.constructor.name;
+    if (name === "ScriptVM_init$cmd_showscenename$lambda$ObjectLiteral" ||
+        name === "ScriptVM_init$cmd_loadmap$lambda$ObjectLiteral" ||
+        name === "ScriptVM_init$cmd_showscreen$lambda$ObjectLiteral" ||
+        name === "ScriptVM_init$cmd_createactor$lambda$ObjectLiteral" ||
+        name === "ScriptVM_init$cmd_facetoface$lambda$ObjectLiteral" ||
+        name === "ScriptVM_init$cmd_facetoface$lambda$ObjectLiteral_0") {
+      return true;
+    }
+    var meta = op.constructor && op.constructor.$metadata$;
+    var ifaces = meta && meta.interfaces;
+    if (Array.isArray(ifaces)) {
+      for (var i = 0; i < ifaces.length; i += 1) {
+        if (ifaces[i] && ifaces[i].$metadata$ && ifaces[i].$metadata$.simpleName === "OperateDrawOnce") {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   function isWaitingMapScript() {
     var game = window.fmjGame;
     var scene = game && game.mainScene;
-    return !!(scene && scene.player && game.screenStack_0 &&
-      game.screenStack_0.getCurScreen() === scene &&
-      scene.scriptProcess && scene.scriptProcess.running &&
-      (!game.combat || !game.combat.IsActive()));
+    if (!scene || !scene.player || !game.screenStack_0 ||
+        game.screenStack_0.getCurScreen() !== scene ||
+        !scene.scriptProcess || !scene.scriptProcess.running ||
+        (game.combat && game.combat.IsActive())) {
+      return false;
+    }
+    return isMapTransitionOp(scene.scriptProcess.curOp_0);
   }
 
   function getSceneNameBannerOp() {
