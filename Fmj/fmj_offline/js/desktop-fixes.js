@@ -735,8 +735,8 @@
     combatBar.id = "mobile-combat-shortcuts";
     combatBar.innerHTML =
       '<button type="button" data-combat="auto">Q 围攻</button>' +
-      '<button type="button" data-combat="flee">T 逃跑</button>' +
-      '<button type="button" data-combat="throw">G 投掷</button>';
+      '<button type="button" data-combat="throw">G 投掷</button>' +
+      '<button type="button" data-combat="flee">T 逃跑</button>';
     document.body.appendChild(combatBar);
 
     combatBar.addEventListener("pointerdown", function (event) {

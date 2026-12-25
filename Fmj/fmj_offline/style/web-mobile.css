@@ -206,7 +206,7 @@ html {
   body.mobile-extras-on #mobile-combat-shortcuts {
     position: fixed;
     left: max(12px, env(safe-area-inset-left));
-    bottom: calc(env(safe-area-inset-bottom) + 186px);
+    bottom: calc(env(safe-area-inset-bottom) + 228px);
     z-index: 20015;
     display: flex;
     align-items: center;
