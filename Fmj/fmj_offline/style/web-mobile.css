@@ -47,6 +47,23 @@ html {
     transform: scale(0.96);
   }
 
+  #mobile-quick-controls button#mobile-extras-toggle {
+    opacity: 0.72;
+    font-size: 14px;
+    letter-spacing: 1px;
+  }
+
+  #mobile-quick-controls button#mobile-extras-toggle.is-active {
+    opacity: 1;
+    border-color: rgba(135, 206, 250, 0.75);
+    background: rgba(54, 102, 148, 0.88);
+  }
+
+  #mobile-combat-shortcuts,
+  #mobile-cheat-bar {
+    display: none;
+  }
+
   #mobile-lib-menu {
     position: fixed;
     top: calc(env(safe-area-inset-top) + 60vw + 48px);
@@ -184,6 +201,97 @@ html {
   .help-btn-container {
     left: 50%;
     bottom: calc(env(safe-area-inset-bottom) + 42px);
+  }
+
+  body.mobile-extras-on #mobile-combat-shortcuts {
+    position: fixed;
+    left: max(12px, env(safe-area-inset-left));
+    bottom: calc(env(safe-area-inset-bottom) + 186px);
+    z-index: 20015;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #mobile-combat-shortcuts button {
+    min-width: 66px;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid rgba(238, 244, 247, 0.34);
+    border-radius: 18px;
+    color: #f4f8ff;
+    background: rgba(12, 25, 43, 0.72);
+    font: 600 13px/1 system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
+    opacity: 0.62;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  #mobile-combat-shortcuts button.is-ready {
+    opacity: 1;
+    border-color: rgba(238, 244, 247, 0.56);
+    background: rgba(20, 44, 74, 0.86);
+  }
+
+  #mobile-combat-shortcuts button.is-active {
+    opacity: 1;
+    border-color: #7cd4ff;
+    background: rgba(34, 112, 168, 0.92);
+    box-shadow: 0 0 12px rgba(124, 212, 255, 0.45);
+  }
+
+  #mobile-combat-shortcuts button:active {
+    transform: scale(0.95);
+  }
+
+  body.mobile-extras-on #mobile-cheat-bar {
+    position: fixed;
+    top: calc(env(safe-area-inset-top) + 60vw + 10px);
+    left: calc(env(safe-area-inset-left) + 10px);
+    z-index: 20010;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    max-width: calc(100vw - 88px);
+  }
+
+  .mobile-cheat-row {
+    display: flex;
+    gap: 6px;
+  }
+
+  .mobile-cheat-row button {
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid rgba(238, 244, 247, 0.36);
+    border-radius: 5px;
+    color: #f4f8ff;
+    background: rgba(12, 25, 43, 0.78);
+    font: 600 12px/1 system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  .mobile-cheat-row button:active {
+    background: rgba(68, 112, 155, 0.9);
+    transform: scale(0.96);
+  }
+
+  #mobile-cheat-status {
+    display: none;
+    padding: 4px 8px;
+    border-radius: 5px;
+    background: rgba(12, 25, 43, 0.88);
+    border: 1px solid rgba(238, 244, 247, 0.24);
+    color: rgba(238, 244, 255, 0.9);
+    font: 12px/1.3 system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  #mobile-cheat-status.is-visible {
+    display: block;
   }
 }
 

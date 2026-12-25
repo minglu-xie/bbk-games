@@ -242,52 +242,61 @@
     return false;
   }
 
-  function handleCombatShortcut(event) {
-    var isAutoKey = event.key === "q" || event.key === "Q" || event.code === "KeyQ";
-    var isFleeKey = event.key === "t" || event.key === "T" || event.code === "KeyT";
-    var isThrowKey = event.key === "g" || event.key === "G" || event.code === "KeyG";
-    if (!isAutoKey && !isFleeKey && !isThrowKey) return false;
-
+  function triggerCombatAction(action, isRepeat) {
     var ctx = activeCombatContext();
     if (!ctx) return false;
 
-    if (isAutoKey) {
+    if (action === "auto") {
       if (ctx.combat.mIsAutoAttack_0) {
-        if (!event.repeat) {
+        if (!isRepeat) {
           stopDirections();
           ctx.combat.mIsAutoAttack_0 = false;
         }
+        syncMobileCombatUI();
         return true;
       }
       if (!isAtCombatMainMenu(ctx.combat)) return false;
-      if (!event.repeat) {
+      if (!isRepeat) {
         stopDirections();
         ctx.combat.onAutoAttack();
       }
+      syncMobileCombatUI();
       return true;
     }
 
     if (!isAtCombatMainMenu(ctx.combat)) return false;
 
-    if (isFleeKey) {
-      if (!event.repeat) {
+    if (action === "flee") {
+      if (!isRepeat) {
         stopDirections();
         ctx.combat.onFlee();
       }
+      syncMobileCombatUI();
       return true;
     }
 
-    if (isThrowKey) {
-      if (!event.repeat && typeof window.onKeyDown === "function" && hasThrowableGoods(ctx.game, ctx.core)) {
+    if (action === "throw") {
+      if (!isRepeat && typeof window.onKeyDown === "function" && hasThrowableGoods(ctx.game, ctx.core)) {
         stopDirections();
         var seq = [2, 7, 2, 7, 2, 7];
         for (var i = 0; i < seq.length; i += 1) {
           window.onKeyDown(seq[i]);
         }
       }
+      syncMobileCombatUI();
       return true;
     }
 
+    return false;
+  }
+
+  function handleCombatShortcut(event) {
+    var isAutoKey = event.key === "q" || event.key === "Q" || event.code === "KeyQ";
+    var isFleeKey = event.key === "t" || event.key === "T" || event.code === "KeyT";
+    var isThrowKey = event.key === "g" || event.key === "G" || event.code === "KeyG";
+    if (isAutoKey) return triggerCombatAction("auto", !!event.repeat);
+    if (isFleeKey) return triggerCombatAction("flee", !!event.repeat);
+    if (isThrowKey) return triggerCombatAction("throw", !!event.repeat);
     return false;
   }
 
@@ -310,12 +319,34 @@
       (!game.combat || !game.combat.IsActive()));
   }
 
+  function getSceneNameBannerOp() {
+    var game = window.fmjGame;
+    var scene = game && game.mainScene;
+    if (!scene || !scene.scriptProcess || !scene.scriptProcess.running) return null;
+    if (!game.screenStack_0 || game.screenStack_0.getCurScreen() !== scene) return null;
+    if (game.combat && game.combat.IsActive()) return null;
+    var op = scene.scriptProcess.curOp_0;
+    var name = op && op.constructor && op.constructor.name;
+    if (name === "ScriptVM_init$cmd_showscenename$lambda$ObjectLiteral") return op;
+    return null;
+  }
+
+  function dismissSceneNameBanner() {
+    var op = getSceneNameBannerOp();
+    if (op && op.closure$isAnyKeyDown) {
+      op.closure$isAnyKeyDown.v = true;
+      return true;
+    }
+    return false;
+  }
+
   function step(direction, first) {
     clearTimeout(repeatTimer);
     var map = walkingMap();
     if (direction.walking) {
       if (!map) {
         if (isWaitingMapScript()) {
+          dismissSceneNameBanner();
           repeatTimer = setTimeout(function () { step(direction, true); }, 25);
         } else {
           stopDirections();
@@ -325,6 +356,7 @@
       window.onKeyDown(direction.key);
       if (!walkingMap()) {
         if (isWaitingMapScript()) {
+          dismissSceneNameBanner();
           repeatTimer = setTimeout(function () { step(direction, true); }, 25);
         } else {
           stopDirections();
@@ -354,7 +386,7 @@
   function holdDirection(source, key) {
     var old = held.get(source);
     if (old && old.key === key) return;
-    var direction = { key: key, walking: !!walkingMap() };
+    var direction = { key: key, walking: !!(walkingMap() || isWaitingMapScript()) };
     held.delete(source);
     held.set(source, direction);
     step(direction, true);
@@ -495,7 +527,7 @@
       if (!key || typeof window.onKeyDown !== "function") return;
 
       var source = event.code || event.key;
-      if (key <= 4 && (walkingMap() || walkingKeys.has(source))) {
+      if (key <= 4 && (walkingMap() || walkingKeys.has(source) || getSceneNameBannerOp())) {
         if (!event.repeat) {
           walkingKeys.add(source);
           holdDirection(source, key);
@@ -632,15 +664,61 @@
     }
   }
 
+  var mobileExtrasSyncTimer = null;
+  var mobileCheatStatusTimer = null;
+
+  function isMobileExtrasEnabled() {
+    return localStorage.getItem("fmjMobileExtras") === "true";
+  }
+
+  function syncMobileCombatUI() {
+    var bar = document.getElementById("mobile-combat-shortcuts");
+    if (!bar || typeof bar.querySelector !== "function") return;
+    var ctx = activeCombatContext();
+    var inAuto = !!(ctx && ctx.combat && ctx.combat.mIsAutoAttack_0);
+    var atMain = !!(ctx && isAtCombatMainMenu(ctx.combat));
+    var autoBtn = bar.querySelector('[data-combat="auto"]');
+    var fleeBtn = bar.querySelector('[data-combat="flee"]');
+    var throwBtn = bar.querySelector('[data-combat="throw"]');
+    if (autoBtn) {
+      autoBtn.classList.toggle("is-active", inAuto);
+      autoBtn.classList.toggle("is-ready", atMain || inAuto);
+    }
+    if (fleeBtn) fleeBtn.classList.toggle("is-ready", atMain);
+    if (throwBtn) throwBtn.classList.toggle("is-ready", atMain);
+  }
+
+  function setMobileExtras(enabled) {
+    var next = !!enabled;
+    localStorage.setItem("fmjMobileExtras", next ? "true" : "false");
+    document.body.classList.toggle("mobile-extras-on", next);
+    var toggleBtn = document.getElementById("mobile-extras-toggle");
+    if (toggleBtn) toggleBtn.classList.toggle("is-active", next);
+    if (mobileExtrasSyncTimer) {
+      clearInterval(mobileExtrasSyncTimer);
+      mobileExtrasSyncTimer = null;
+    }
+    if (next) {
+      syncMobileCombatUI();
+      mobileExtrasSyncTimer = setInterval(syncMobileCombatUI, 250);
+    }
+  }
+
+  function toggleMobileExtras() {
+    setMobileExtras(!isMobileExtrasEnabled());
+  }
+
   function installMobileQuickControls() {
     if (!isTouchDevice || document.getElementById("mobile-quick-controls")) return;
 
+    var hasCustomOrMounted = !!(window.currentMountedFmjLib || getActiveBuiltinRomKey() || localStorage.getItem("fmjCustomVersion"));
     var controls = document.createElement("div");
     controls.id = "mobile-quick-controls";
     controls.innerHTML =
       '<button type="button" data-action="map" title="迷宫辅助">Map</button>' +
       '<button type="button" data-action="load-lib" title="加载本地 LIB">LIB</button>' +
-      (window.currentMountedFmjLib ? '<button type="button" data-action="built-in" title="恢复内置版本">原版</button>' : "") +
+      (hasCustomOrMounted ? '<button type="button" data-action="built-in" title="恢复内置版本">原版</button>' : "") +
+      '<button type="button" id="mobile-extras-toggle" data-action="extras" title="展开/收起快捷控制">···</button>' +
       '<input id="fmj-mobile-lib-input" type="file" accept=".lib,application/octet-stream" hidden>';
     document.body.appendChild(controls);
 
@@ -649,8 +727,45 @@
       if (action === "map") toggleMazeAssist();
       if (action === "load-lib") openMobileLibMenu();
       if (action === "built-in") clearMountedLib();
+      if (action === "extras") toggleMobileExtras();
     });
     document.getElementById("fmj-mobile-lib-input").addEventListener("change", loadLocalLib);
+
+    var combatBar = document.createElement("div");
+    combatBar.id = "mobile-combat-shortcuts";
+    combatBar.innerHTML =
+      '<button type="button" data-combat="auto">Q 围攻</button>' +
+      '<button type="button" data-combat="flee">T 逃跑</button>' +
+      '<button type="button" data-combat="throw">G 投掷</button>';
+    document.body.appendChild(combatBar);
+
+    combatBar.addEventListener("pointerdown", function (event) {
+      var btn = event.target && event.target.closest ? event.target.closest("button[data-combat]") : null;
+      if (!btn) return;
+      event.preventDefault();
+      triggerCombatAction(btn.getAttribute("data-combat"), false);
+    });
+
+    var cheatBar = document.createElement("div");
+    cheatBar.id = "mobile-cheat-bar";
+    cheatBar.innerHTML =
+      '<div class="mobile-cheat-row">' +
+      '<button type="button" data-cheat="level-up-3">全员+3级</button>' +
+      '<button type="button" data-cheat="add-money-10000">+10000钱</button>' +
+      '</div>' +
+      '<div id="mobile-cheat-status" aria-live="polite"></div>';
+    document.body.appendChild(cheatBar);
+
+    cheatBar.addEventListener("click", function (event) {
+      var btn = event.target && event.target.closest ? event.target.closest("button[data-cheat]") : null;
+      if (!btn) return;
+      var action = btn.getAttribute("data-cheat");
+      if (action === "level-up-3") cheatLevelUp3();
+      if (action === "add-money-10000") cheatAddMoney10000();
+      if (btn.blur) btn.blur();
+    });
+
+    setMobileExtras(isMobileExtrasEnabled());
   }
 
   function openMobileLibMenu() {
@@ -787,9 +902,11 @@
 
   function clearMountedLib() {
     var hasBuiltin = !!getActiveBuiltinRomKey();
-    if (!hasMountedLib() && !hasBuiltin) return;
+    var hasCustom = !!localStorage.getItem("fmjCustomVersion");
+    if (!hasMountedLib() && !hasBuiltin && !hasCustom) return;
     clearMountedData();
     localStorage.removeItem("choiceLibName");
+    localStorage.removeItem("fmjCustomVersion");
     window.location.reload();
   }
 
@@ -839,10 +956,50 @@
     wrapMapHooks();
   }
 
+  function shouldRenderFullMap() {
+    if (isMazeAssistEnabled()) return true;
+    return !!(window.mapContainerState && window.innerHeight > window.innerWidth);
+  }
+
+  var originalGenerateMapBase64 = null;
+
+  function installLazyMapRender() {
+    if (window.__fmjLazyMapInstalled) return;
+    var core = window["fmj.core"] && window["fmj.core"].fmj;
+    var proto = core && core.scene && core.scene.ScreenMainGame && core.scene.ScreenMainGame.prototype;
+    if (!proto || typeof proto.generateMapBase64 !== "function") {
+      setTimeout(installLazyMapRender, 120);
+      return;
+    }
+    window.__fmjLazyMapInstalled = true;
+    originalGenerateMapBase64 = proto.generateMapBase64;
+    proto.generateMapBase64 = function () {
+      if (!shouldRenderFullMap()) {
+        this.__fmjMapBase64Dirty = true;
+        return;
+      }
+      this.__fmjMapBase64Dirty = false;
+      return originalGenerateMapBase64.apply(this, arguments);
+    };
+  }
+
+  function flushDirtyMapBase64() {
+    var core = window["fmj.core"] && window["fmj.core"].fmj;
+    var game = window.fmjGame || (core && core.game);
+    var scene = game && game.mainScene;
+    if (scene && scene.__fmjMapBase64Dirty && originalGenerateMapBase64) {
+      scene.__fmjMapBase64Dirty = false;
+      originalGenerateMapBase64.call(scene);
+    }
+  }
+
   function setMazeAssist(enabled) {
     localStorage.setItem("fmjMazeAssist", enabled ? "true" : "false");
     document.body.classList.toggle("maze-assist-on", !!enabled);
-    if (enabled) scheduleMazeRefresh();
+    if (enabled) {
+      flushDirtyMapBase64();
+      scheduleMazeRefresh();
+    }
   }
 
   function toggleMazeAssist() {
@@ -995,6 +1152,15 @@
   function setCheatStatus(msg) {
     var status = document.getElementById("fmj-cheat-status");
     if (status) status.textContent = msg;
+    var mobileStatus = document.getElementById("mobile-cheat-status");
+    if (mobileStatus) {
+      mobileStatus.textContent = msg;
+      mobileStatus.classList.add("is-visible");
+      if (mobileCheatStatusTimer) clearTimeout(mobileCheatStatusTimer);
+      mobileCheatStatusTimer = setTimeout(function () {
+        mobileStatus.classList.remove("is-visible");
+      }, 2400);
+    }
   }
 
   function cheatLevelUp3() {
@@ -1222,6 +1388,7 @@
     installControls();
     installMobileQuickControls();
     installMazeAssistPanel();
+    installLazyMapRender();
     installCheatPanel();
     setTimeout(installScale, 250);
     setTimeout(installScale, 1000);
