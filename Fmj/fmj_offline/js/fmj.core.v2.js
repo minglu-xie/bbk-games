@@ -2158,9 +2158,19 @@ var __WEBPACK_AMD_DEFINE_FACTORY__, __WEBPACK_AMD_DEFINE_ARRAY__, __WEBPACK_AMD_
     this.combatY_ti0xgz$_0 = 0;
     var tmp$, tmp$_0;
     if (resType === DatLib$ResType$ACP_getInstance()) {
-      this.mImage_0 = Kotlin.isType(tmp$ = DatLib$Companion_getInstance().getRes_2et8c9$(DatLib$ResType$ACP_getInstance(), 3, index), ResImage) ? tmp$ : throwCCE();
+      tmp$ = DatLib$Companion_getInstance().getRes_2et8c9$(DatLib$ResType$ACP_getInstance(), 3, index, true);
+      if (!Kotlin.isType(tmp$, ResImage)) {
+        println('Warning: Missing FightingSprite ACP 3-' + index + ', falling back to 1');
+        tmp$ = DatLib$Companion_getInstance().getRes_2et8c9$(DatLib$ResType$ACP_getInstance(), 3, 1);
+      }
+      this.mImage_0 = Kotlin.isType(tmp$, ResImage) ? tmp$ : throwCCE();
     } else if (resType === DatLib$ResType$PIC_getInstance()) {
-      this.mImage_0 = Kotlin.isType(tmp$_0 = DatLib$Companion_getInstance().getRes_2et8c9$(DatLib$ResType$PIC_getInstance(), 3, index), ResImage) ? tmp$_0 : throwCCE();
+      tmp$_0 = DatLib$Companion_getInstance().getRes_2et8c9$(DatLib$ResType$PIC_getInstance(), 3, index, true);
+      if (!Kotlin.isType(tmp$_0, ResImage)) {
+        println('Warning: Missing FightingSprite PIC 3-' + index + ', falling back to 1');
+        tmp$_0 = DatLib$Companion_getInstance().getRes_2et8c9$(DatLib$ResType$PIC_getInstance(), 3, 1);
+      }
+      this.mImage_0 = Kotlin.isType(tmp$_0, ResImage) ? tmp$_0 : throwCCE();
     } else {
       throw Error_init('resType Error. resType=' + resType);
     }
@@ -2344,7 +2354,13 @@ var __WEBPACK_AMD_DEFINE_FACTORY__, __WEBPACK_AMD_DEFINE_ARRAY__, __WEBPACK_AMD_
     this.state = Character$State$Companion_getInstance().fromInt_za3lpa$(coder.readInt());
     this.name = coder.readString();
     this.mDelay = coder.readInt();
-    this.setWalkingSprite_arnj7f$(new WalkingSprite(2, coder.readInt()));
+    var npcSpriteId = coder.readInt();
+    if (DatLib$Companion_getInstance().getACP_ydzd23$(2, npcSpriteId, true) == null) {
+      this._missingSprite = true;
+      this._missingSpriteId = npcSpriteId;
+    } else {
+      this.setWalkingSprite_arnj7f$(new WalkingSprite(2, npcSpriteId));
+    }
     this.direction = Direction$Companion_getInstance().fromInt_za3lpa$(coder.readInt());
     this.step = coder.readInt();
     this.mPauseCnt_9x88qo$_0 = coder.readLong();
@@ -2874,9 +2890,17 @@ var __WEBPACK_AMD_DEFINE_FACTORY__, __WEBPACK_AMD_DEFINE_ARRAY__, __WEBPACK_AMD_
     var tmp$, tmp$_0, tmp$_1, tmp$_2, tmp$_3;
     this.type = coder.readInt();
     this.index = coder.readInt();
-    if (this.index > 0)
-      this.mImgHead_0 = (tmp$ = DatLib$Companion_getInstance().getRes_2et8c9$(DatLib$ResType$PIC_getInstance(), 1, this.index)) == null || Kotlin.isType(tmp$, ResImage) ? tmp$ : throwCCE();
-    this.levelupChain = (tmp$_1 = (tmp$_0 = DatLib$Companion_getInstance().getRes_2et8c9$(DatLib$ResType$MLR_getInstance(), 2, this.index, true)) == null || Kotlin.isType(tmp$_0, ResLevelupChain) ? tmp$_0 : throwCCE()) != null ? tmp$_1 : new ResLevelupChain();
+    if (this.index > 0) {
+      tmp$ = DatLib$Companion_getInstance().getRes_2et8c9$(DatLib$ResType$PIC_getInstance(), 1, this.index, true);
+      if (!Kotlin.isType(tmp$, ResImage)) {
+        println('Warning: Missing player head PIC 1-' + this.index + ', falling back to 1');
+        if (SaveLoadGame_getInstance()._crossVersionSkipped) SaveLoadGame_getInstance()._crossVersionSkipped.push('\u5934\u50CF PIC 1-' + this.index);
+        tmp$ = DatLib$Companion_getInstance().getRes_2et8c9$(DatLib$ResType$PIC_getInstance(), 1, 1);
+      }
+      this.mImgHead_0 = Kotlin.isType(tmp$, ResImage) ? tmp$ : null;
+    }
+    tmp$_0 = DatLib$Companion_getInstance().getRes_2et8c9$(DatLib$ResType$MLR_getInstance(), 2, this.index, true);
+    this.levelupChain = Kotlin.isType(tmp$_0, ResLevelupChain) ? tmp$_0 : new ResLevelupChain();
     this.setWalkingSprite_arnj7f$(new WalkingSprite(this.type, coder.readInt()));
     this.fightingSprite = new FightingSprite(DatLib$ResType$PIC_getInstance(), this.index);
     this.direction = Direction$Companion_getInstance().fromInt_za3lpa$(coder.readInt());
@@ -2900,7 +2924,14 @@ var __WEBPACK_AMD_DEFINE_FACTORY__, __WEBPACK_AMD_DEFINE_ARRAY__, __WEBPACK_AMD_
       var type = coder.readInt();
       var index = coder.readInt();
       if (type !== 0 && index !== 0) {
-        this.equipmentsArray[i] = (tmp$_3 = DatLib$Companion_getInstance().getRes_2et8c9$(DatLib$ResType$GRS_getInstance(), type, index)) == null || Kotlin.isType(tmp$_3, GoodsEquipment) ? tmp$_3 : throwCCE();
+        tmp$_3 = DatLib$Companion_getInstance().getRes_2et8c9$(DatLib$ResType$GRS_getInstance(), type, index);
+        if (Kotlin.isType(tmp$_3, GoodsEquipment)) {
+          this.equipmentsArray[i] = tmp$_3;
+        } else {
+          this.equipmentsArray[i] = null;
+          println('Warning: Skipped incompatible equipped item GRS ' + type + '-' + index);
+          if (SaveLoadGame_getInstance()._crossVersionSkipped) SaveLoadGame_getInstance()._crossVersionSkipped.push('\u88C5\u5907 GRS ' + type + '-' + index);
+        }
       }
     }
     var size = coder.readInt();
@@ -3236,7 +3267,13 @@ var __WEBPACK_AMD_DEFINE_FACTORY__, __WEBPACK_AMD_DEFINE_ARRAY__, __WEBPACK_AMD_
     this.state = Character$State$Companion_getInstance().fromInt_za3lpa$(coder.readInt());
     this.name = coder.readString();
     this.mDelay = coder.readInt();
-    this.setWalkingSprite_arnj7f$(new WalkingSprite(4, coder.readInt()));
+    var objSpriteId = coder.readInt();
+    if (DatLib$Companion_getInstance().getACP_ydzd23$(4, objSpriteId, true) == null) {
+      this._missingSprite = true;
+      this._missingSpriteId = objSpriteId;
+    } else {
+      this.setWalkingSprite_arnj7f$(new WalkingSprite(4, objSpriteId));
+    }
     this.direction = Direction$Companion_getInstance().fromInt_za3lpa$(coder.readInt());
     this.step = coder.readInt();
     this.setPosInMap_vux9f0$(coder.readInt(), coder.readInt());
@@ -3250,7 +3287,13 @@ var __WEBPACK_AMD_DEFINE_FACTORY__, __WEBPACK_AMD_DEFINE_ARRAY__, __WEBPACK_AMD_
   SceneObj.$metadata$ = {kind: Kind_CLASS, simpleName: 'SceneObj', interfaces: [NPC]};
   function WalkingSprite(type, id) {
     WalkingSprite$Companion_getInstance();
-    this.resImage_0 = ensureNotNull(DatLib$Companion_getInstance().getACP_ydzd23$(type, id));
+    var img = DatLib$Companion_getInstance().getACP_ydzd23$(type, id, true);
+    if (img == null) {
+      println('Warning: Missing WalkingSprite ACP ' + type + '-' + id + ', falling back to 1');
+      if (SaveLoadGame_getInstance()._crossVersionSkipped) SaveLoadGame_getInstance()._crossVersionSkipped.push('\u884C\u8D70\u56FE ACP ' + type + '-' + id);
+      img = DatLib$Companion_getInstance().getACP_ydzd23$(type, 1);
+    }
+    this.resImage_0 = ensureNotNull(img);
     this.offset_0 = 1;
     this.step_uf76it$_0 = 0;
   }
@@ -10865,16 +10908,32 @@ var __WEBPACK_AMD_DEFINE_FACTORY__, __WEBPACK_AMD_DEFINE_ARRAY__, __WEBPACK_AMD_
     var size = coder.readInt();
     tmp$ = size;
     for (var i = 0; i < tmp$; i++) {
-      var g = Kotlin.isType(tmp$_0 = DatLib$Companion_getInstance().getRes_2et8c9$(DatLib$ResType$GRS_getInstance(), coder.readInt(), coder.readInt()), BaseGoods) ? tmp$_0 : throwCCE();
-      g.goodsNum = coder.readInt();
-      this.mEquipList_8be2vx$.add_11rb$(g);
+      var eqType = coder.readInt();
+      var eqIndex = coder.readInt();
+      var eqNum = coder.readInt();
+      tmp$_0 = DatLib$Companion_getInstance().getRes_2et8c9$(DatLib$ResType$GRS_getInstance(), eqType, eqIndex);
+      if (Kotlin.isType(tmp$_0, GoodsEquipment)) {
+        tmp$_0.goodsNum = eqNum;
+        this.mEquipList_8be2vx$.add_11rb$(tmp$_0);
+      } else {
+        println('Warning: Skipped incompatible bag equip GRS ' + eqType + '-' + eqIndex + ' x' + eqNum);
+        if (SaveLoadGame_getInstance()._crossVersionSkipped) SaveLoadGame_getInstance()._crossVersionSkipped.push('\u80CC\u5305\u88C5\u5907 GRS ' + eqType + '-' + eqIndex);
+      }
     }
     size = coder.readInt();
     tmp$_1 = size;
     for (var i_0 = 0; i_0 < tmp$_1; i_0++) {
-      var g_0 = Kotlin.isType(tmp$_2 = DatLib$Companion_getInstance().getRes_2et8c9$(DatLib$ResType$GRS_getInstance(), coder.readInt(), coder.readInt()), BaseGoods) ? tmp$_2 : throwCCE();
-      g_0.goodsNum = coder.readInt();
-      this.mGoodsList_8be2vx$.add_11rb$(g_0);
+      var gType = coder.readInt();
+      var gIndex = coder.readInt();
+      var gNum = coder.readInt();
+      tmp$_2 = DatLib$Companion_getInstance().getRes_2et8c9$(DatLib$ResType$GRS_getInstance(), gType, gIndex);
+      if (Kotlin.isType(tmp$_2, BaseGoods)) {
+        tmp$_2.goodsNum = gNum;
+        this.mGoodsList_8be2vx$.add_11rb$(tmp$_2);
+      } else {
+        println('Warning: Skipped missing bag goods GRS ' + gType + '-' + gIndex + ' x' + gNum);
+        if (SaveLoadGame_getInstance()._crossVersionSkipped) SaveLoadGame_getInstance()._crossVersionSkipped.push('\u80CC\u5305\u7269\u54C1 GRS ' + gType + '-' + gIndex);
+      }
     }
   };
   GoodsManage.prototype.write_vcd9jg$ = function (out) {
@@ -13479,6 +13538,7 @@ var __WEBPACK_AMD_DEFINE_FACTORY__, __WEBPACK_AMD_DEFINE_ARRAY__, __WEBPACK_AMD_
   }
   SaveLoadGame.prototype.read_r7hctu$ = function (game, coder) {
     var tmp$, tmp$_0, tmp$_1, tmp$_2, tmp$_3;
+    this._crossVersionSkipped = [];
     DebugLogger$SaveLoad_getInstance().loadStarted(-1);
     this.SceneName = coder.readString();
     DebugLogger_getInstance().info(DebugLogger$Tags_getInstance().SAVE_LOAD, 'LoadOperation', '\u5F00\u59CB\u8BFB\u53D6\u5B58\u6863\u573A\u666F: ' + this.SceneName);
@@ -13504,6 +13564,11 @@ var __WEBPACK_AMD_DEFINE_FACTORY__, __WEBPACK_AMD_DEFINE_ARRAY__, __WEBPACK_AMD_
     }
     this.MapType = tmp$_0;
     this.MapIndex = coder.readInt();
+    if (!Kotlin.isType(DatLib$Companion_getInstance().getRes_2et8c9$(DatLib$ResType$MAP_getInstance(), this.MapType, this.MapIndex), ResMap)) {
+      println('Warning: Save map MAP ' + this.MapType + '-' + this.MapIndex + ' does not exist in current LIB');
+      game.showMessage_4wgjuj$('\u5F53\u524D\u7248\u672C\u4E0D\u5B58\u5728\u5B58\u6863\u5730\u56FE(' + this.MapType + '-' + this.MapIndex + ')', Kotlin.Long.fromInt(2200));
+      return false;
+    }
     this.MapScreenX = coder.readInt();
     this.MapScreenY = coder.readInt();
     this.ScriptType = coder.readInt();
@@ -13575,6 +13640,11 @@ var __WEBPACK_AMD_DEFINE_FACTORY__, __WEBPACK_AMD_DEFINE_ARRAY__, __WEBPACK_AMD_
       var npc = tmp$_7;
       if (type !== 0) {
         npc.decode_setnfj$(coder);
+        if (npc._missingSprite) {
+          println('Warning: Skipped missing map object #' + i_0 + ' (type=' + type + ', sprite=' + npc._missingSpriteId + ')');
+          this._crossVersionSkipped.push('\u573A\u666F\u5BF9\u8C61 #' + i_0 + ' (sprite ' + npc._missingSpriteId + ')');
+          npc = NPC$Companion_getInstance().empty;
+        }
       }
       array[i_0] = npc;
     }
@@ -18228,7 +18298,15 @@ var __WEBPACK_AMD_DEFINE_FACTORY__, __WEBPACK_AMD_DEFINE_ARRAY__, __WEBPACK_AMD_
     var name = file.readString();
     var actorNum = file.readInt();
     for (var i = 0; i < actorNum; i++) {
-      heads.add_11rb$(Kotlin.isType(tmp$ = DatLib$Companion_getInstance().getRes_2et8c9$(DatLib$ResType$PIC_getInstance(), 1, file.readInt()), ResImage) ? tmp$ : throwCCE());
+      var headId = file.readInt();
+      tmp$ = DatLib$Companion_getInstance().getRes_2et8c9$(DatLib$ResType$PIC_getInstance(), 1, headId, true);
+      if (!Kotlin.isType(tmp$, ResImage)) {
+        println('Warning: Save preview missing portrait PIC 1-' + headId + ', falling back to 1');
+        tmp$ = DatLib$Companion_getInstance().getRes_2et8c9$(DatLib$ResType$PIC_getInstance(), 1, 1);
+      }
+      if (Kotlin.isType(tmp$, ResImage)) {
+        heads.add_11rb$(tmp$);
+      }
     }
     file.close();
     return name;
@@ -18333,6 +18411,11 @@ var __WEBPACK_AMD_DEFINE_FACTORY__, __WEBPACK_AMD_DEFINE_ARRAY__, __WEBPACK_AMD_
         }
         SaveLoadGame_getInstance().startNewGame = false;
         this.game.changeScreen_gacx6e$(ScreenViewType$SCREEN_MAIN_GAME_getInstance());
+        var skipped = SaveLoadGame_getInstance()._crossVersionSkipped;
+        if (skipped && skipped.length > 0) {
+          console.warn('[FMJ] \u8DE8\u7248\u672C\u8BFB\u6863\u5DF2\u8DF3\u8FC7\u4EE5\u4E0B\u4E0D\u517C\u5BB9\u8D44\u6E90:', skipped);
+          this.game.showMessage_4wgjuj$('\u8DE8\u7248\u672C\u8BFB\u6863\uFF1A\u5DF2\u8DF3\u8FC7' + skipped.length + '\u9879\u4E0D\u517C\u5BB9\u8D44\u6E90', Kotlin.Long.fromInt(2400));
+        }
       } else {
         if (!file.exists()) {
           file.createNewFile();
@@ -18346,8 +18429,10 @@ var __WEBPACK_AMD_DEFINE_FACTORY__, __WEBPACK_AMD_DEFINE_ARRAY__, __WEBPACK_AMD_
   };
   ScreenSaveLoadGame.prototype.loadGame_0 = function (file) {
     var ioIn = objectInputOf(file);
-    if (!SaveLoadGame_getInstance().read_r7hctu$(this.game, ioIn))
+    if (!SaveLoadGame_getInstance().read_r7hctu$(this.game, ioIn)) {
+      ioIn.close();
       return false;
+    }
     ScriptResources_getInstance().read_setnfj$(ioIn);
     ioIn.close();
     return true;
